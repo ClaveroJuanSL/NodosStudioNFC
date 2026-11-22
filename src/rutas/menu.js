@@ -55,7 +55,7 @@ async function pedirRestaurante({ origen, clave }, slug) {
   url.searchParams.set("activo", "eq.true");
   url.searchParams.set(
     "select",
-    "nombre,logo_url,color,resena_url,instagram,whatsapp," +
+    "nombre,logo_url,color,tema,resena_url,instagram,whatsapp," +
       "categorias(id,nombre,orden,productos(id,nombre,descripcion,precio,foto_url,disponible,orden))",
   );
   url.searchParams.set("limit", "1");
@@ -117,11 +117,12 @@ export async function manejarMenu(request, env, [slug]) {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": CACHE_MENU,
         // CSP propia de esta página (más estricta que "puede todo lo del sitio"
-        // en lo que importa): sin scripts, e imágenes solo del Storage de
-        // nuestro Supabase. El <style> inline del color se autoriza por su hash.
+        // en lo que importa): sin scripts, imágenes solo del Storage de nuestro
+        // Supabase y fuentes solo de este dominio (public/fonts/). El <style>
+        // inline del color se autoriza por su hash.
         "Content-Security-Policy":
           `default-src 'none'; style-src 'self' ${await hashParaCsp(estilo)}; ` +
-          `img-src 'self' ${config.origen}; script-src 'none'; connect-src 'none'; ` +
+          `img-src 'self' ${config.origen}; font-src 'self'; script-src 'none'; connect-src 'none'; ` +
           "form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
       },
     });

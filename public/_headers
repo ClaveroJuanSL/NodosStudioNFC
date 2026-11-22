@@ -27,3 +27,11 @@
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://safhlmjqpzwyyazjjzqb.supabase.co blob:; connect-src 'self' https://safhlmjqpzwyyazjjzqb.supabase.co; form-action 'none'; frame-ancestors 'none'; base-uri 'none'
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow
+
+# Fuentes y textura: casi nunca cambian. 30 días de caché (no "immutable":
+# los nombres de archivo no llevan hash, así que si se actualiza una fuente
+# conviene que el cambio llegue en un tiempo razonable).
+/fonts/*
+  Cache-Control: public, max-age=2592000
+/img/grano.svg
+  Cache-Control: public, max-age=2592000

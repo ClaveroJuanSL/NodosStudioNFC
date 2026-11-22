@@ -73,5 +73,13 @@ npx wrangler secret put ADMIN_TOKEN   # solo si cambia el secreto
 - Pendiente: subir una foto real con sesión y verla en `/m/<slug>`; foto_url no se valida contra la carpeta del propio local (un miembro podría apuntar a la foto de otro; bajo impacto, evaluar en paso 4). Tests: 80.
 - Si `npm` falla en PowerShell por la política de ejecución, usar `npm.cmd` (no se cambió ninguna configuración de Windows).
 
-## Objetivo en curso: menú digital multi-cliente (pasos 4–5 pendientes; "más estilo" del menú público va en el paso 5)
+## Menú digital: rediseño visual hecho (paso 5, primera parte; falta aplicar tema.sql)
+- Base: skill global `high-end-visual-design` (instalada junto a otras 12 de diseño en `~/.claude/skills/`; visibles en sesiones NUEVAS), adaptada a CSS puro y CSP estricta.
+- 3 temas por local en la columna `restaurantes.tema` (`editorial` por defecto, `oscuro`, `suave`); `supabase/tema.sql`. **Aplicar tema.sql ANTES de desplegar/usar el Worker nuevo: si la columna no existe, `/m/*` da 503** (el Worker pide `tema` en el select). Por ahora el tema se cambia con `update public.restaurantes set tema='oscuro' where slug='demo'` (el panel aún no edita datos del local). El color de marca se aplica sobre cualquier tema.
+- Estructura en `src/lib/menu.js` (`TEMAS`, `temaSeguro`, plato con foto = tarjeta "doble marco" `.carcasa>.nucleo`; sin foto = línea con puntos); estilos en `public/css/menu.css` (variables por tema, vidrio solo en elementos fijos/sticky, movimiento solo `transform`/`opacity` y respeta `prefers-reduced-motion`, reveal al scroll con `animation-timeline: view()` como mejora progresiva). Sin JS en `/m`. Una columna centrada también en escritorio.
+- Fuentes propias (OFL): Fraunces (títulos) y Plus Jakarta Sans (texto), subset latin, ~64 KB. Paquetes `@fontsource-variable/*` en devDependencies; `npm run vendor` copia los WOFF2 + licencias a `public/fonts/` (commitear). CSP de `/m/*` suma `font-src 'self'`. Caché de `/fonts/*` y `/img/grano.svg`: 30 días (`_headers`).
+- Grano de papel: `public/img/grano.svg` en `body::before` fijo (solo tema editorial).
+- Probado en navegador (3 temas, móvil y escritorio) con la foto real; tests: 87. `/m/demo` en vivo NO probado con el diseño nuevo hasta aplicar tema.sql.
+
+## Objetivo en curso: menú digital multi-cliente (paso 4 y resto del 5 pendientes)
 `/m/<slug>` público (mobile-first, categorías → platos, botón reseña/Instagram/WhatsApp, logo y color por cliente) + panel con login por cliente (CRUD, fotos, "no disponible"). Backend Supabase (Auth + Postgres + Storage, RLS por `restaurante_id`). Lectura en tiempo de visita con caché corta, no en build. Orden: (1) BD + menú público con datos de prueba, (2) login y panel CRUD, (3) subida de imágenes comprimidas, (4) RLS, (5) personalización. Pendiente decidir cómo integrar con este Worker (ver resumen del Paso 0).

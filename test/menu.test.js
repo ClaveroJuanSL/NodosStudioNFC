@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
-import { colorSeguro, colorSobre, escapar, formatearPrecio, renderizarMenu, urlDeImagen } from "../src/lib/menu.js";
+import {
+  FUENTES_PRECARGADAS,
+  TEMAS,
+  colorSeguro,
+  colorSobre,
+  escapar,
+  formatearPrecio,
+  renderizarMenu,
+  temaSeguro,
+  urlDeImagen,
+} from "../src/lib/menu.js";
 import { ErrorHttp } from "../src/lib/respuestas.js";
 import { manejarMenu } from "../src/rutas/menu.js";
 
@@ -98,7 +108,7 @@ describe("renderizarMenu", () => {
     assert.ok(html.indexOf("Entradas") < html.indexOf("Bebidas"));
     assert.ok(html.indexOf("Provoleta") < html.indexOf("Ravioles"));
     assert.match(html, /\$ 6\.500/);
-    assert.match(html, /class="plato agotado"/);
+    assert.match(html, /class="plato sin-foto agotado"/);
     assert.match(html, /No disponible/);
   });
 
@@ -160,9 +170,66 @@ describe("renderizarMenu", () => {
   });
 
   it("solo muestra el menú de categorías si hay más de una", () => {
-    assert.match(renderizarMenu(RESTAURANTE, OPCIONES).html, /class="categorias"/);
+    assert.match(renderizarMenu(RESTAURANTE, OPCIONES).html, /class="isla-categorias"/);
     const una = { ...RESTAURANTE, categorias: [RESTAURANTE.categorias[0]] };
-    assert.doesNotMatch(renderizarMenu(una, OPCIONES).html, /class="categorias"/);
+    assert.doesNotMatch(renderizarMenu(una, OPCIONES).html, /class="isla-categorias"/);
+  });
+});
+
+describe("temas y diseño", () => {
+  it("temaSeguro solo acepta los temas de la lista", () => {
+    for (const tema of Object.keys(TEMAS)) assert.equal(temaSeguro(tema), tema);
+    for (const malo of ["", "Oscuro", "oscuro ", "x\" onload=\"alert(1)", "__proto__", "constructor", "toString", null, undefined, 7]) {
+      assert.equal(temaSeguro(malo), "editorial", String(malo));
+    }
+  });
+
+  it("el <body> lleva la clase del tema y el theme-color coincide con su fondo", () => {
+    for (const [tema, fondo] of Object.entries(TEMAS)) {
+      const { html } = renderizarMenu({ ...RESTAURANTE, tema }, OPCIONES);
+      assert.match(html, new RegExp(`<body class="tema-${tema}">`));
+      assert.ok(html.includes(`<meta name="theme-color" content="${fondo}">`), tema);
+    }
+  });
+
+  it("un tema inventado nunca llega al HTML", () => {
+    const { html } = renderizarMenu({ ...RESTAURANTE, tema: `x"><script>alert(1)</script>` }, OPCIONES);
+    assert.match(html, /<body class="tema-editorial">/);
+    assert.doesNotMatch(html, /<script/i);
+  });
+
+  it("precarga las dos fuentes propias", () => {
+    const { html } = renderizarMenu(RESTAURANTE, OPCIONES);
+    for (const ruta of FUENTES_PRECARGADAS) {
+      assert.ok(html.includes(`<link rel="preload" href="${ruta}" as="font" type="font/woff2" crossorigin>`), ruta);
+    }
+  });
+
+  it("los platos con foto usan doble marco y los demás la línea con puntos", () => {
+    const foto = `${ORIGEN}/storage/v1/object/public/menu/x/abc.webp`;
+    const datos = {
+      ...RESTAURANTE,
+      categorias: [{ nombre: "Entradas", orden: 1, productos: [
+        { nombre: "Con foto", precio: 100, foto_url: foto, orden: 1 },
+        { nombre: "Sin foto", precio: 200, orden: 2 },
+      ] }],
+    };
+    const { html } = renderizarMenu(datos, OPCIONES);
+    assert.match(html, /<li class="plato con-foto">\s*<div class="carcasa">\s*<div class="nucleo">\s*<img src="/);
+    assert.match(html, /<li class="plato sin-foto">[\s\S]*class="puntos"/);
+    assert.ok(html.includes(`src="${foto}"`));
+  });
+
+  it("los botones de acción son accesibles (texto o aria-label) y los íconos son decorativos", () => {
+    const { html } = renderizarMenu(RESTAURANTE, OPCIONES);
+    assert.match(html, /aria-label="Instagram"/);
+    assert.match(html, /aria-label="WhatsApp"/);
+    for (const svg of html.match(/<svg[^>]*>/g)) assert.match(svg, /aria-hidden="true"/);
+  });
+
+  it("no hay estilos ni eventos inline fuera del <style> autorizado", () => {
+    const { html } = renderizarMenu(RESTAURANTE, OPCIONES);
+    assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ""), /\sstyle=|<style|\son\w+=/i);
   });
 });
 
@@ -195,12 +262,14 @@ describe("manejarMenu (Supabase simulado)", () => {
     assert.equal(llamada.url.pathname, "/rest/v1/restaurantes");
     assert.equal(llamada.url.searchParams.get("slug"), "eq.lacasona");
     assert.equal(llamada.url.searchParams.get("activo"), "eq.true");
+    assert.match(llamada.url.searchParams.get("select"), /(^|,)tema(,|$)/, "el Worker tiene que pedir la columna tema");
     assert.equal(llamada.init.headers.apikey, "sb_publishable_de_prueba");
     assert.equal(llamada.init.headers.Authorization, undefined);
 
     const csp = r.headers.get("Content-Security-Policy");
     assert.match(csp, /script-src 'none'/);
     assert.match(csp, new RegExp(`img-src 'self' ${ORIGEN}`));
+    assert.match(csp, /font-src 'self'(;|$)/);
     assert.match(csp, /style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
     assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
     assert.match(r.headers.get("Cache-Control"), /s-maxage=120/);
