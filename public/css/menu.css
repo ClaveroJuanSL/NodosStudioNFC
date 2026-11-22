@@ -382,17 +382,36 @@ main {
   box-shadow: inset 0 1px 1px var(--brillo), var(--sombra);
 }
 
+/* Horizontal: miniatura cuadrada a la izquierda, texto a la derecha.
+   Así todas las tarjetas miden parecido y la carta se lee de un vistazo. */
+.nucleo {
+  display: flex;
+  align-items: stretch;
+}
+
 .nucleo img {
   display: block;
-  width: 100%;
+  flex: none;
+  width: 6.5rem;
   height: auto;
-  aspect-ratio: 4 / 3;
+  min-height: 6.5rem;
+  aspect-ratio: 1 / 1;
   object-fit: cover;
   background: var(--carcasa);
 }
 
 .cuerpo {
-  padding: 1.125rem 1.375rem 1.5rem;
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  padding: 0.875rem 1rem;
+}
+
+@media (min-width: 30rem) {
+  .nucleo img {
+    width: 8rem;
+    min-height: 8rem;
+  }
 }
 
 .agotado .descripcion,

@@ -212,3 +212,45 @@ describe("supabase/fotos.sql", () => {
     assert.doesNotMatch(sql, /to\s+anon/i);
   });
 });
+
+describe("supabase/aislamiento.sql", () => {
+  const sql = leer("supabase/aislamiento.sql").replace(/--.*$/gm, "");
+
+  it("restringe foto_url a la carpeta del propio local", () => {
+    assert.match(sql, /productos_foto_propia_check/);
+    assert.match(sql, /foto_url is null/);
+    assert.match(sql, /restaurante_id::text/);
+    assert.match(sql, /storage\/v1\/object\/public\/menu\//);
+  });
+
+  it("es idempotente (borra la constraint antes de crearla)", () => {
+    assert.match(sql, /drop constraint if exists productos_foto_propia_check/);
+  });
+});
+
+describe("supabase/pruebas_rls.sql", () => {
+  const sql = leer("supabase/pruebas_rls.sql");
+
+  it("corre dentro de una transacción que termina en rollback (no deja datos)", () => {
+    const sinComentarios = sql.replace(/--.*$/gm, "");
+    assert.match(sinComentarios, /^\s*begin;/m);
+    assert.match(sinComentarios.trimEnd(), /rollback;$/);
+    assert.doesNotMatch(sinComentarios, /\bcommit\b/i);
+  });
+
+  it("prueba como anónimo y como los dos usuarios", () => {
+    assert.match(sql, /set local role anon/);
+    assert.match(sql, /set local role authenticated/);
+    assert.match(sql, /aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1/);
+    assert.match(sql, /aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2/);
+  });
+
+  it("incluye los ataques entre locales y los controles positivos", () => {
+    assert.match(sql, /NO puede editar platos de B/);
+    assert.match(sql, /NO puede colgar un plato suyo de una categoría de B/);
+    assert.match(sql, /NO puede "regalar" su plato/);
+    assert.match(sql, /NO puede usar una foto de la carpeta de B/);
+    assert.match(sql, /NO puede subir fotos a la carpeta de B/);
+    assert.match(sql, /A puede editar el precio de SU plato/);
+  });
+});
