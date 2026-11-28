@@ -3,7 +3,9 @@
 --
 -- Cómo correrlo: Supabase → SQL Editor → pegar TODO → Run. Muestra una tabla
 -- con cada prueba y "OK" o "FALLA". Correrlo después de schema.sql, panel.sql,
--- fotos.sql y aislamiento.sql.
+-- fotos.sql, tema.sql, aislamiento.sql y local.sql.
+-- (En el aviso del editor elegí "Run without RLS": la tabla de resultados es
+-- solo de la prueba y se borra con el ROLLBACK.)
 --
 -- ES SEGURO: todo ocurre dentro de una transacción que termina en ROLLBACK.
 -- Los usuarios, locales y platos de prueba NO quedan guardados, y no toca tus
@@ -169,11 +171,43 @@ insert into public.zz_resultados values ('A NO puede subir fotos a la carpeta de
 insert into public.zz_resultados values ('A NO puede vincularse a otro local (insert en miembros)',
   public.zz_intentar($q$insert into public.miembros (usuario_id, restaurante_id)
     values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')$q$) = -1);
-insert into public.zz_resultados values ('A NO puede cambiar datos del local (todavía: paso 5)',
-  public.zz_intentar($q$update public.restaurantes set nombre = 'hack'
-    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
 insert into public.zz_resultados values ('A NO puede crear locales',
   public.zz_intentar($q$insert into public.restaurantes (slug, nombre) values ('hack', 'hack')$q$) = -1);
+
+-- Datos del local (local.sql): lo permitido y lo prohibido.
+insert into public.zz_resultados values ('A puede cambiar nombre, color, tema e Instagram de SU local (local.sql)',
+  public.zz_intentar($q$update public.restaurantes
+    set nombre = 'Local A nuevo', color = '#112233', tema = 'oscuro', instagram = 'prueba.a'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = 1);
+insert into public.zz_resultados values ('A puede guardar un link de reseña https',
+  public.zz_intentar($q$update public.restaurantes set resena_url = 'https://g.page/r/PRUEBA/review'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = 1);
+insert into public.zz_resultados values ('A puede usar un logo de SU carpeta',
+  public.zz_intentar($q$update public.restaurantes
+    set logo_url = 'https://x.supabase.co/storage/v1/object/public/menu/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1/logo-1.webp'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = 1);
+insert into public.zz_resultados values ('A NO puede editar el local de B (0 filas)',
+  public.zz_intentar($q$update public.restaurantes set nombre = 'hack'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'$q$) = 0);
+insert into public.zz_resultados values ('A NO puede cambiar el slug de su local (está impreso en los QR)',
+  public.zz_intentar($q$update public.restaurantes set slug = 'otro'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
+insert into public.zz_resultados values ('A NO puede pausar ni reactivar su local (activo)',
+  public.zz_intentar($q$update public.restaurantes set activo = false
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
+insert into public.zz_resultados values ('A NO puede usar un logo de la carpeta de B',
+  public.zz_intentar($q$update public.restaurantes
+    set logo_url = 'https://x.supabase.co/storage/v1/object/public/menu/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2/logo.webp'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
+insert into public.zz_resultados values ('A NO puede guardar un link de reseña javascript:',
+  public.zz_intentar($q$update public.restaurantes set resena_url = 'javascript:alert(1)'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
+insert into public.zz_resultados values ('A NO puede inventar un tema',
+  public.zz_intentar($q$update public.restaurantes set tema = 'hack'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
+insert into public.zz_resultados values ('A NO puede poner un color que no sea #rrggbb',
+  public.zz_intentar($q$update public.restaurantes set color = 'red;}</style>'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = -1);
 
 reset role;
 
@@ -191,6 +225,9 @@ insert into public.zz_resultados values ('B puede editar SU plato',
 insert into public.zz_resultados values ('B NO puede editar platos de A (0 filas)',
   public.zz_intentar($q$update public.productos set precio = 1
     where restaurante_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = 0);
+insert into public.zz_resultados values ('B NO puede editar el local de A (0 filas)',
+  public.zz_intentar($q$update public.restaurantes set nombre = 'hack'
+    where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = 0);
 insert into public.zz_resultados values ('B NO puede borrar platos de A (0 filas)',
   public.zz_intentar($q$delete from public.productos
     where restaurante_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'$q$) = 0);

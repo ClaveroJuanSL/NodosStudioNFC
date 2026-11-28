@@ -3,10 +3,17 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../public/panel/config.js";
+import { TEMAS } from "../src/lib/menu.js";
 import {
+  DOMINIOS_RESENA,
+  TEMAS_LOCAL,
   calcularTamano,
+  leerColor,
+  leerInstagram,
   leerOrden,
   leerPrecio,
+  leerResenaUrl,
+  leerWhatsapp,
   mostrarPrecio,
   rutaDeFoto,
   rutaDesdeUrl,
@@ -252,5 +259,78 @@ describe("supabase/pruebas_rls.sql", () => {
     assert.match(sql, /NO puede usar una foto de la carpeta de B/);
     assert.match(sql, /NO puede subir fotos a la carpeta de B/);
     assert.match(sql, /A puede editar el precio de SU plato/);
+  });
+});
+
+describe("datos del local: lectores", () => {
+  it("leerColor acepta solo #rrggbb y lo pasa a minúsculas", () => {
+    assert.equal(leerColor("#B5452B"), "#b5452b");
+    for (const malo of ["", "red", "#fff", "#12345g", "b5452b", "#b5452b;}</style>"]) assert.equal(leerColor(malo), null, malo);
+  });
+
+  it("leerResenaUrl: vacío = null; solo https de dominios permitidos", () => {
+    assert.equal(leerResenaUrl("  "), null);
+    assert.equal(leerResenaUrl("https://g.page/r/ABC/review"), "https://g.page/r/ABC/review");
+    for (const malo of ["http://g.page/r/x", "javascript:alert(1)", "https://evil.com/g.page", "https://sites.google.com/x", "g.page/r/x", "https://" + "a".repeat(600)]) {
+      assert.equal(leerResenaUrl(malo), undefined, malo);
+    }
+  });
+
+  it("leerInstagram acepta usuario, @usuario y URL del perfil", () => {
+    assert.equal(leerInstagram(""), null);
+    assert.equal(leerInstagram("@nodos.studio"), "nodos.studio");
+    assert.equal(leerInstagram("https://www.instagram.com/nodos_studio/?hl=es"), "nodos_studio");
+    for (const malo of ["con espacios", "a".repeat(31), "<script>", "https://evil.com/user"]) assert.equal(leerInstagram(malo), undefined, malo);
+  });
+
+  it("leerWhatsapp deja solo los números (8 a 15)", () => {
+    assert.equal(leerWhatsapp(""), null);
+    assert.equal(leerWhatsapp("+54 9 2664 68-2314"), "5492664682314");
+    assert.equal(leerWhatsapp("(266) 468-2314"), "2664682314");
+    for (const malo of ["1234567", "1".repeat(16), "abc", "54 9 2664 x"]) assert.equal(leerWhatsapp(malo), undefined, malo);
+  });
+
+  it("rutaDeFoto con prefijo arma la ruta del logo dentro de la carpeta del local", () => {
+    assert.equal(rutaDeFoto("ID", "image/webp", "U", "logo-"), "ID/logo-U.webp");
+    assert.equal(rutaDeFoto("ID", "image/jpeg", "U"), "ID/U.jpg");
+  });
+});
+
+describe("datos del local: coherencia entre panel, Worker y base", () => {
+  it("los temas del panel son los mismos que los del menú público y tema.sql", () => {
+    assert.deepEqual(TEMAS_LOCAL.map((t) => t.valor).sort(), Object.keys(TEMAS).sort());
+    const sql = leer("supabase/tema.sql");
+    for (const t of TEMAS_LOCAL) assert.ok(sql.includes(`'${t.valor}'`), t.valor);
+  });
+
+  it("los dominios de reseña del panel son los de DOMINIOS_PERMITIDOS en wrangler.toml", () => {
+    const linea = leer("wrangler.toml").match(/^DOMINIOS_PERMITIDOS\s*=\s*"([^"]+)"/m);
+    assert.ok(linea);
+    assert.deepEqual(DOMINIOS_RESENA.slice().sort(), linea[1].split(",").map((d) => d.trim()).sort());
+  });
+});
+
+describe("supabase/local.sql", () => {
+  const sql = leer("supabase/local.sql").replace(/--.*$/gm, "");
+
+  it("concede UPDATE solo en las columnas editables, sin slug, activo ni id", () => {
+    const grant = sql.match(/grant update \(([^)]*)\)\s+on public\.restaurantes/i);
+    assert.ok(grant, "falta el grant por columnas");
+    const columnas = grant[1].split(",").map((c) => c.trim()).sort();
+    assert.deepEqual(columnas, ["color", "instagram", "logo_url", "nombre", "resena_url", "tema", "whatsapp"]);
+    assert.doesNotMatch(sql, /grant update on public\.restaurantes/i);
+  });
+
+  it("la política de UPDATE exige ser miembro, tanto al leer como al escribir", () => {
+    const politica = sql.match(/create policy "panel: editar mi restaurante"[\s\S]*?;/i)?.[0] ?? "";
+    assert.match(politica, /using \(public\.es_miembro\(id\)\)/);
+    assert.match(politica, /with check \(public\.es_miembro\(id\)\)/);
+  });
+
+  it("el logo queda confinado a la carpeta del local y la reseña tiene que ser https", () => {
+    assert.match(sql, /restaurantes_logo_propio_check/);
+    assert.match(sql, /id::text/);
+    assert.match(sql, /restaurantes_resena_https_check/);
+    assert.ok(sql.includes("'^https://"));
   });
 });

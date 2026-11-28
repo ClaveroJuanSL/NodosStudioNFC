@@ -15,11 +15,17 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 import {
   BUCKET_FOTOS,
+  LADO_MAXIMO_LOGO,
   PESO_MAXIMO_FOTO,
   PESO_MAXIMO_ORIGINAL,
+  TEMAS_LOCAL,
   calcularTamano,
+  leerColor,
+  leerInstagram,
   leerOrden,
   leerPrecio,
+  leerResenaUrl,
+  leerWhatsapp,
   mostrarPrecio,
   rutaDeFoto,
   rutaDesdeUrl,
@@ -149,7 +155,9 @@ botonSalir.addEventListener("click", async () => {
 
 async function cargarLocales() {
   // RLS: "miembros" solo devuelve MIS vínculos; "restaurantes" solo los míos.
-  const { data, error } = await cliente.from("miembros").select("restaurantes(id,slug,nombre,activo)");
+  const { data, error } = await cliente
+    .from("miembros")
+    .select("restaurantes(id,slug,nombre,activo,logo_url,color,tema,resena_url,instagram,whatsapp)");
   if (error) {
     vista("login");
     return avisar(describirError(error), true);
@@ -448,9 +456,11 @@ function reiniciarFoto(producto) {
  *   • reduce el peso (una foto de celular de 4 MB queda en ~100-200 KB),
  *   • borra los metadatos (incluida la ubicación GPS de la foto),
  *   • deja la imagen derecha (createImageBitmap aplica la rotación EXIF).
- * Devuelve { blob, tipo } o lanza un Error con un mensaje para la persona.
+ * `ladoMaximo` limita el lado más largo (los platos usan el valor por defecto;
+ * el logo, uno más chico). Devuelve { blob, tipo } o lanza un Error con un
+ * mensaje para la persona.
  */
-async function comprimirImagen(archivo) {
+async function comprimirImagen(archivo, ladoMaximo) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(archivo.type)) {
     throw new Error("Elegí una foto JPG, PNG o WebP.");
   }
@@ -463,7 +473,7 @@ async function comprimirImagen(archivo) {
     throw new Error("No se pudo leer la imagen. Probá con otra foto.");
   }
 
-  const tamano = calcularTamano(imagen.width, imagen.height);
+  const tamano = calcularTamano(imagen.width, imagen.height, ladoMaximo);
   const lienzo = document.createElement("canvas");
   lienzo.width = tamano.ancho;
   lienzo.height = tamano.alto;
@@ -521,6 +531,151 @@ async function borrarFotos(urls) {
   const { error } = await cliente.storage.from(BUCKET_FOTOS).remove(rutas);
   if (error) console.error("No se pudieron borrar fotos viejas:", error.message);
 }
+
+// ─── Datos y diseño del local ────────────────────────────────────
+// Solo se pueden cambiar las columnas que local.sql permite (nombre, color,
+// tema, reseña, Instagram, WhatsApp, logo). El slug NO: está impreso en los QR.
+
+const dialogoLocal = $("[data-dialogo-local]");
+const formularioLocal = $("[data-formulario-local]");
+const errorLocal = $("[data-error-local]");
+
+// Estado del logo, igual que el de la foto del plato.
+const logo = { accion: "mantener", blob: null, tipo: null, urlBlob: null };
+const previaLogo = $("[data-logo-previa]");
+const entradaLogo = $("[data-entrada-logo]");
+const botonQuitarLogo = $("[data-quitar-logo]");
+const estadoLogo = $("[data-estado-logo]");
+
+// Las opciones de estilo se dibujan una vez (radios nativos: teclado y lector de pantalla gratis).
+$("[data-temas]").replaceChildren(
+  ...TEMAS_LOCAL.map((t) =>
+    el(
+      "label",
+      { class: "tema-opcion" },
+      el("input", { type: "radio", name: "tema", value: t.valor }),
+      el("span", { class: `tema-muestra tema-muestra-${t.valor}`, "aria-hidden": "true" }),
+      el("span", {}, t.nombre, el("small", { texto: t.detalle })),
+    ),
+  ),
+);
+
+function liberarBlobLogo() {
+  if (logo.urlBlob) URL.revokeObjectURL(logo.urlBlob);
+  logo.urlBlob = null;
+}
+
+function ponerPreviaLogo(url) {
+  if (url) previaLogo.src = url;
+  else previaLogo.removeAttribute("src");
+  previaLogo.hidden = !url;
+  botonQuitarLogo.hidden = !url;
+}
+
+$("[data-editar-local]").addEventListener("click", () => {
+  const { local } = estado;
+  const f = formularioLocal;
+  f.nombre.value = local.nombre;
+  f.color.value = leerColor(local.color) ?? "#14213d";
+  f.resena.value = local.resena_url ?? "";
+  f.instagram.value = local.instagram ?? "";
+  f.whatsapp.value = local.whatsapp ?? "";
+  for (const radio of f.querySelectorAll('input[name="tema"]')) radio.checked = radio.value === (local.tema ?? "editorial");
+
+  liberarBlobLogo();
+  Object.assign(logo, { accion: "mantener", blob: null, tipo: null });
+  entradaLogo.value = "";
+  estadoLogo.textContent = "";
+  ponerPreviaLogo(rutaDesdeUrl(local.logo_url, SUPABASE_URL) ? local.logo_url : null);
+
+  errorLocal.textContent = "";
+  dialogoLocal.showModal();
+  f.nombre.focus();
+});
+
+entradaLogo.addEventListener("change", async () => {
+  const archivo = entradaLogo.files[0];
+  errorLocal.textContent = "";
+  if (!archivo) return;
+  estadoLogo.textContent = "Preparando el logo…";
+  try {
+    const { blob, tipo } = await comprimirImagen(archivo, LADO_MAXIMO_LOGO);
+    liberarBlobLogo();
+    logo.urlBlob = URL.createObjectURL(blob);
+    Object.assign(logo, { accion: "nueva", blob, tipo });
+    ponerPreviaLogo(logo.urlBlob);
+    estadoLogo.textContent = `Logo listo (${Math.round(blob.size / 1024)} KB).`;
+  } catch (fallo) {
+    entradaLogo.value = "";
+    estadoLogo.textContent = "";
+    errorLocal.textContent = fallo.message;
+  }
+});
+
+botonQuitarLogo.addEventListener("click", () => {
+  liberarBlobLogo();
+  Object.assign(logo, { accion: "quitar", blob: null, tipo: null });
+  entradaLogo.value = "";
+  estadoLogo.textContent = "El logo se quitará al guardar.";
+  ponerPreviaLogo(null);
+});
+
+formularioLocal.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const f = formularioLocal;
+  const { local } = estado;
+
+  // Validación amable en el navegador (la base vuelve a validar todo con sus CHECK).
+  const nombre = f.nombre.value.trim();
+  const color = leerColor(f.color.value);
+  const resena = leerResenaUrl(f.resena.value);
+  const instagram = leerInstagram(f.instagram.value);
+  const whatsapp = leerWhatsapp(f.whatsapp.value);
+  const tema = f.querySelector('input[name="tema"]:checked')?.value;
+  if (!nombre || nombre.length > 80) return (errorLocal.textContent = "Escribí el nombre del local (hasta 80 letras).");
+  if (!color) return (errorLocal.textContent = "Elegí un color válido.");
+  if (!TEMAS_LOCAL.some((t) => t.valor === tema)) return (errorLocal.textContent = "Elegí un estilo para el menú.");
+  if (resena === undefined) return (errorLocal.textContent = "El link de reseña tiene que empezar con https:// y ser de Google (g.page, google.com, maps.app.goo.gl…).");
+  if (instagram === undefined) return (errorLocal.textContent = "Instagram: solo tu usuario (letras, números, punto o guion bajo).");
+  if (whatsapp === undefined) return (errorLocal.textContent = "WhatsApp: entre 8 y 15 números, con código de país. Ej.: 54 9 2664 123456.");
+
+  await conBloqueo(f, async () => {
+    // Igual que con los platos: primero se sube el logo, recién después se guarda el local.
+    let logoUrl = local.logo_url ?? null;
+    let rutaSubida = null;
+    if (logo.accion === "nueva") {
+      const ruta = rutaDeFoto(local.id, logo.tipo, crypto.randomUUID(), "logo-");
+      const { error: fallaSubida } = await cliente.storage
+        .from(BUCKET_FOTOS)
+        .upload(ruta, logo.blob, { contentType: logo.tipo, cacheControl: "31536000", upsert: false });
+      if (fallaSubida) return (errorLocal.textContent = describirError(fallaSubida));
+      rutaSubida = ruta;
+      logoUrl = cliente.storage.from(BUCKET_FOTOS).getPublicUrl(ruta).data.publicUrl;
+    } else if (logo.accion === "quitar") {
+      logoUrl = null;
+    }
+
+    const cambios = { nombre, color, tema, resena_url: resena, instagram, whatsapp, logo_url: logoUrl };
+    const { data, error: fallo } = await cliente.from("restaurantes").update(cambios).eq("id", local.id).select("id");
+    if (fallo || !data?.length) {
+      if (rutaSubida) await cliente.storage.from(BUCKET_FOTOS).remove([rutaSubida]); // evita un logo huérfano
+      return (errorLocal.textContent = describirError(fallo ?? { code: "42501" }));
+    }
+
+    const logoAnterior = local.logo_url;
+    Object.assign(local, cambios); // el objeto es el mismo que está en estado.locales
+    if (logoAnterior && logoAnterior !== logoUrl) await borrarFotos([logoAnterior]);
+
+    $("[data-selector]").replaceChildren(
+      ...estado.locales.map((l) => el("option", { value: l.id, texto: l.nombre })),
+    );
+    $("[data-selector]").value = local.id;
+    $("[data-titulo-local]").textContent = local.activo ? local.nombre : `${local.nombre} (menú pausado)`;
+    liberarBlobLogo();
+    dialogoLocal.close();
+    avisar("Datos del local guardados. Pueden tardar hasta 2 minutos en verse en el menú público.");
+  });
+});
 
 // ─── Diálogos: cancelar ──────────────────────────────────────────
 

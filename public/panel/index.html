@@ -62,9 +62,10 @@
           <label for="selector-local">Local</label>
           <select id="selector-local" data-selector></select>
         </div>
-        <p>
-          <a data-enlace-menu href="#" target="_blank" rel="noopener noreferrer">Ver mi menú público</a>
-        </p>
+        <div class="grupo-botones">
+          <a class="boton boton-secundario boton-chico" data-enlace-menu href="#" target="_blank" rel="noopener noreferrer">Ver mi menú público</a>
+          <button class="boton boton-primario boton-chico" type="button" data-editar-local>Datos y diseño del local</button>
+        </div>
         <p class="ayuda-cache">Los cambios pueden tardar hasta 2 minutos en verse en el menú público.</p>
       </section>
 
@@ -78,6 +79,59 @@
       </section>
     </div>
   </main>
+
+  <!-- ─── Diálogo: datos y diseño del local ───────────────────────── -->
+  <dialog class="dialogo" data-dialogo-local aria-labelledby="titulo-dlg-local">
+    <form class="formulario" data-formulario-local method="dialog" novalidate>
+      <h2 id="titulo-dlg-local">Datos y diseño del local</h2>
+      <div class="campo">
+        <label for="local-nombre">Nombre del local</label>
+        <input id="local-nombre" name="nombre" type="text" required maxlength="80">
+      </div>
+
+      <fieldset class="campo grupo-temas">
+        <legend>Estilo del menú</legend>
+        <div class="temas" data-temas></div>
+      </fieldset>
+
+      <div class="campo">
+        <label for="local-color">Color de tu marca</label>
+        <input id="local-color" name="color" type="color" value="#14213d" aria-describedby="ayuda-color">
+        <p class="ayuda" id="ayuda-color">Se usa en el botón de reseña y en los detalles del menú.</p>
+      </div>
+
+      <div class="campo">
+        <label for="local-logo">Logo (opcional)</label>
+        <img class="logo-previa" data-logo-previa alt="Vista previa del logo" width="80" height="80" hidden>
+        <input id="local-logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" data-entrada-logo aria-describedby="ayuda-logo">
+        <p class="ayuda" id="ayuda-logo">Mejor si es cuadrado. Se achica solo antes de subirse.</p>
+        <p class="ayuda" data-estado-logo role="status" aria-live="polite"></p>
+        <button class="boton boton-secundario boton-chico" type="button" data-quitar-logo hidden>Quitar logo</button>
+      </div>
+
+      <div class="campo">
+        <label for="local-resena">Link para dejar reseña en Google (opcional)</label>
+        <input id="local-resena" name="resena" type="url" inputmode="url" maxlength="500" autocomplete="off" aria-describedby="ayuda-resena">
+        <p class="ayuda" id="ayuda-resena">Tiene que empezar con https:// y ser de Google (g.page, google.com, maps.app.goo.gl…).</p>
+      </div>
+      <div class="campo">
+        <label for="local-instagram">Instagram (opcional)</label>
+        <input id="local-instagram" name="instagram" type="text" maxlength="100" autocomplete="off" placeholder="tulocal" aria-describedby="ayuda-instagram">
+        <p class="ayuda" id="ayuda-instagram">Solo tu usuario, con o sin @.</p>
+      </div>
+      <div class="campo">
+        <label for="local-whatsapp">WhatsApp (opcional)</label>
+        <input id="local-whatsapp" name="whatsapp" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="54 9 2664 123456" aria-describedby="ayuda-whatsapp">
+        <p class="ayuda" id="ayuda-whatsapp">Con código de país. Argentina: 54 9, el código de área sin 0 y el número sin 15.</p>
+      </div>
+
+      <p class="estado-mensaje es-error" data-error-local role="alert"></p>
+      <div class="acciones">
+        <button class="boton boton-primario" type="submit">Guardar</button>
+        <button class="boton boton-secundario" type="button" data-cancelar-dialogo>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- ─── Diálogo: categoría ──────────────────────────────────────
        <dialog> nativo: maneja foco, Esc y fondo inerte sin JS extra. -->

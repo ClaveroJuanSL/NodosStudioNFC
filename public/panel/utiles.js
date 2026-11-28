@@ -43,11 +43,14 @@ export function calcularTamano(ancho, alto, maximo = LADO_MAXIMO_FOTO) {
 
 const EXTENSIONES = { "image/webp": "webp", "image/jpeg": "jpg" };
 
-/** Ruta de una foto nueva: <id-del-local>/<uuid>.webp (la carpeta es lo que mira RLS). */
-export function rutaDeFoto(restauranteId, tipo, uuid) {
+/**
+ * Ruta de una foto nueva: <id-del-local>/<uuid>.webp (la carpeta es lo que mira RLS).
+ * `prefijo` distingue otros archivos del local, p. ej. "logo-" → <id>/logo-<uuid>.webp.
+ */
+export function rutaDeFoto(restauranteId, tipo, uuid, prefijo = "") {
   const extension = EXTENSIONES[tipo];
   if (!extension) return null;
-  return `${restauranteId}/${uuid}.${extension}`;
+  return `${restauranteId}/${prefijo}${uuid}.${extension}`;
 }
 
 /**
@@ -65,6 +68,59 @@ export function rutaDesdeUrl(url, origenSupabase) {
   } catch {
     return null;
   }
+}
+
+// ─── Datos del local ─────────────────────────────────────────────
+// Los lectores devuelven: el valor limpio si es válido, null si el campo está
+// vacío (= "sin dato", se guarda NULL) y undefined si está mal escrito.
+// La base vuelve a validar todo (CHECK); esto es para dar un mensaje claro.
+
+export const LADO_MAXIMO_LOGO = 400; // px; el menú lo muestra a 72 px (sobra para pantallas retina)
+
+/** Temas del menú público. Tienen que coincidir con TEMAS de src/lib/menu.js y con tema.sql. */
+export const TEMAS_LOCAL = [
+  { valor: "editorial", nombre: "Editorial", detalle: "Cremas cálidos y títulos con serif." },
+  { valor: "oscuro", nombre: "Oscuro", detalle: "Negro profundo, ideal para bares." },
+  { valor: "suave", nombre: "Suave", detalle: "Blancos y plateados, muy limpio." },
+];
+
+/** Dominios que acepta el menú para el botón de reseña (los mismos de DOMINIOS_PERMITIDOS en wrangler.toml). */
+export const DOMINIOS_RESENA = ["google.com", "www.google.com", "g.page", "maps.app.goo.gl", "search.google.com"];
+
+/** "#B5452B" → "#b5452b". Cualquier otra cosa → null. */
+export function leerColor(texto) {
+  const limpio = String(texto).trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(limpio) ? limpio : null;
+}
+
+/** Link de reseña: https y de un dominio permitido. */
+export function leerResenaUrl(texto, dominios = DOMINIOS_RESENA) {
+  const limpio = String(texto).trim();
+  if (limpio === "") return null;
+  if (limpio.length > 500) return undefined;
+  try {
+    const url = new URL(limpio);
+    return url.protocol === "https:" && dominios.includes(url.hostname) ? limpio : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Acepta "nodosstudio", "@nodosstudio" o "https://instagram.com/nodosstudio/". */
+export function leerInstagram(texto) {
+  let limpio = String(texto).trim();
+  if (limpio === "") return null;
+  limpio = limpio.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  return /^[A-Za-z0-9._]{1,30}$/.test(limpio) ? limpio : undefined;
+}
+
+/** Acepta "+54 9 2664 68-2314" y deja solo los números (formato internacional sin "+"). */
+export function leerWhatsapp(texto) {
+  const limpio = String(texto).trim();
+  if (limpio === "") return null;
+  if (!/^[+\d\s().-]+$/.test(limpio)) return undefined;
+  const numeros = limpio.replace(/\D/g, "");
+  return /^\d{8,15}$/.test(numeros) ? numeros : undefined;
 }
 
 /** 14500.5 → "$ 14.500,50"; 6500 → "$ 6.500". */

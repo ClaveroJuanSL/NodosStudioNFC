@@ -212,6 +212,134 @@
   font-size: 1.3rem;
 }
 
+/* El diálogo del local es largo: en pantallas chicas se desplaza por dentro. */
+.dialogo {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+/* ─── Datos del local: selector de estilo y logo ───────────────── */
+.grupo-temas {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grupo-temas legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.temas {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.tema-opcion {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  background: var(--blanco);
+  border: 2px solid var(--gris-borde);
+  border-radius: var(--radio);
+}
+
+.tema-opcion:has(input:checked) {
+  border-color: var(--turquesa);
+  background: var(--gris-fondo);
+}
+
+.tema-opcion:has(input:focus-visible) {
+  outline: 3px solid var(--turquesa);
+  outline-offset: 2px;
+}
+
+.tema-opcion input {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+.tema-opcion small {
+  display: block;
+  color: var(--gris-texto);
+}
+
+/* Muestra en miniatura de cada estilo (fondo + "tarjeta" + barra de color). */
+.tema-muestra {
+  flex: none;
+  display: grid;
+  gap: 0.2rem;
+  align-content: center;
+  width: 3.25rem;
+  height: 2.5rem;
+  padding: 0.35rem;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  border-radius: 0.5rem;
+}
+
+.tema-muestra::before,
+.tema-muestra::after {
+  content: "";
+  height: 0.35rem;
+  border-radius: 999px;
+}
+
+.tema-muestra::after {
+  width: 60%;
+}
+
+.tema-muestra-editorial {
+  background: #fdfbf7;
+}
+.tema-muestra-editorial::before {
+  background: #2a2118;
+}
+.tema-muestra-editorial::after {
+  background: #b5452b;
+}
+
+.tema-muestra-oscuro {
+  background: #050505;
+}
+.tema-muestra-oscuro::before {
+  background: #f5f5f5;
+}
+.tema-muestra-oscuro::after {
+  background: #b5452b;
+}
+
+.tema-muestra-suave {
+  background: #f4f5f7;
+}
+.tema-muestra-suave::before {
+  background: #5b6270;
+}
+.tema-muestra-suave::after {
+  background: #b5452b;
+}
+
+.logo-previa {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  margin-bottom: 0.5rem;
+  object-fit: contain;
+  border: 1px solid var(--gris-borde);
+  border-radius: var(--radio);
+  background: var(--gris-fondo);
+}
+
+input[type="color"] {
+  width: 4rem;
+  height: 2.75rem;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
 @media (min-width: 40rem) {
   .plato-fila {
     grid-template-columns: 1fr auto;
