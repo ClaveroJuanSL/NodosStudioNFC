@@ -272,6 +272,19 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Botón "Acceso clientes": píldora oscura para distinguirlo de los enlaces. */
+.navegacion .nav-acceso {
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  background: var(--azul-noche);
+  color: #fff;
+}
+
+.navegacion .nav-acceso:hover {
+  text-decoration: none;
+  filter: brightness(1.25);
+}
+
 /* ─── Hero ──────────────────────────────────────────────────────── */
 .hero {
   padding-block: 3rem 4rem;

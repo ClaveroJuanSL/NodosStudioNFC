@@ -126,6 +126,11 @@ function limpiarYMostrarLogin() {
   vista("login");
 }
 
+// Mostrar/ocultar contraseña: solo cambia el type del input (nada se guarda ni se envía).
+$("[data-ver-clave]").addEventListener("change", (evento) => {
+  $("#clave").type = evento.currentTarget.checked ? "text" : "password";
+});
+
 $("[data-formulario-login]").addEventListener("submit", async (evento) => {
   evento.preventDefault();
   const formulario = evento.currentTarget;
